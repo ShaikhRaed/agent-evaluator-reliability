@@ -1,0 +1,173 @@
+{
+  "model": "qwen3:4b-instruct",
+  "model_digests": [
+    "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0"
+  ],
+  "settings": {
+    "base_url": "http://localhost:11434/v1",
+    "model": "qwen3:4b-instruct",
+    "temperature": 0.7,
+    "max_tokens": 400,
+    "timeout_s": 180.0,
+    "reasoning_effort": "none",
+    "seed": "crc32(case_id|method|call_index)"
+  },
+  "metrics": {
+    "single": {
+      "n_cases": 4,
+      "accuracy": 0.75,
+      "macro_f1": 0.6666666666666666,
+      "per_category_accuracy": {
+        "AGENT_ERROR": 1.0,
+        "RUBRIC_ERROR": 1.0,
+        "TASK_ERROR": 0.0,
+        "NO_ERROR": 1.0
+      },
+      "false_repair_rate": 0.0,
+      "missed_repair_rate": 0.0,
+      "abstention_rate": 0.0,
+      "invalid_rate": 0.0,
+      "confusion_matrix": {
+        "AGENT_ERROR": {
+          "AGENT_ERROR": 1,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "RUBRIC_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 1,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "TASK_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 1,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "NO_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 1,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        }
+      },
+      "total_tokens": 1967,
+      "mean_tokens_per_case": 491.75,
+      "mean_latency_s": 3.407
+    },
+    "majority": {
+      "n_cases": 4,
+      "accuracy": 0.75,
+      "macro_f1": 0.6666666666666666,
+      "per_category_accuracy": {
+        "AGENT_ERROR": 1.0,
+        "RUBRIC_ERROR": 1.0,
+        "TASK_ERROR": 0.0,
+        "NO_ERROR": 1.0
+      },
+      "false_repair_rate": 0.0,
+      "missed_repair_rate": 0.0,
+      "abstention_rate": 0.0,
+      "invalid_rate": 0.0,
+      "confusion_matrix": {
+        "AGENT_ERROR": {
+          "AGENT_ERROR": 1,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "RUBRIC_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 1,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "TASK_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 1,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "NO_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 1,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        }
+      },
+      "total_tokens": 5865,
+      "mean_tokens_per_case": 1466.25,
+      "mean_latency_s": 8.876000000000001
+    },
+    "verifier": {
+      "n_cases": 4,
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_category_accuracy": {
+        "AGENT_ERROR": 1.0,
+        "RUBRIC_ERROR": 1.0,
+        "TASK_ERROR": 1.0,
+        "NO_ERROR": 1.0
+      },
+      "false_repair_rate": 0.0,
+      "missed_repair_rate": 0.0,
+      "abstention_rate": 0.0,
+      "invalid_rate": 0.0,
+      "confusion_matrix": {
+        "AGENT_ERROR": {
+          "AGENT_ERROR": 1,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "RUBRIC_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 1,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "TASK_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 1,
+          "NO_ERROR": 0,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        },
+        "NO_ERROR": {
+          "AGENT_ERROR": 0,
+          "RUBRIC_ERROR": 0,
+          "TASK_ERROR": 0,
+          "NO_ERROR": 1,
+          "ABSTAIN": 0,
+          "INVALID": 0
+        }
+      },
+      "total_tokens": 2714,
+      "mean_tokens_per_case": 678.5,
+      "mean_latency_s": 3.7437500000000004
+    }
+  }
+}

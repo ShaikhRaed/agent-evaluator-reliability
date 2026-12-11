@@ -3,3 +3,4 @@
 __pycache__/
 .pytest_cache/
 .DS_Store
+results/dry_run_prompts.jsonl

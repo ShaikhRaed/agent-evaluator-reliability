@@ -1,0 +1,86 @@
+[
+  {
+    "id": "DEV-01",
+    "domain": "payroll",
+    "difficulty": "straightforward",
+    "source_data": {
+      "weekly_hours": [
+        {"employee": "Rosa", "hours": 44},
+        {"employee": "Tom", "hours": 38},
+        {"employee": "Uma", "hours": 46.5}
+      ]
+    },
+    "task": "Overtime is any time worked beyond 40 hours in the week. Report total overtime hours across all employees.",
+    "rubric": ["Total overtime is 10.5 hours (Rosa 4, Uma 6.5, Tom 0)."],
+    "deliverable": "Overtime: Rosa 4 hours, Tom 0 hours, Uma 6.5 hours. Total: 10.5 hours.",
+    "checks": [
+      {"name": "overtime_by_employee", "op": "rows", "table": "weekly_hours", "columns": {"hours_over_40": "max(hours - 40, 0)"}, "description": "hours beyond 40 for each employee"},
+      {"name": "total_overtime", "op": "sum", "table": "weekly_hours", "expr": "max(hours - 40, 0)", "description": "sum of hours beyond 40"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Correct total of 10.5 hours; rubric matches the task."
+  },
+  {
+    "id": "DEV-02",
+    "domain": "expenses",
+    "difficulty": "straightforward",
+    "source_data": {
+      "policy": {"mileage_rate": 0.67},
+      "trips": [
+        {"date": "2024-02-03", "miles": 42},
+        {"date": "2024-02-11", "miles": 118},
+        {"date": "2024-02-19", "miles": 60}
+      ]
+    },
+    "task": "Compute the February mileage reimbursement using the mileage rate in the policy.",
+    "rubric": ["Total miles 220; reimbursement $147.40."],
+    "deliverable": "Total miles: 220. Reimbursement at $0.65 per mile: $143.00.",
+    "checks": [
+      {"name": "total_miles", "op": "sum", "table": "trips", "expr": "miles", "description": "sum of miles"},
+      {"name": "rate", "op": "value", "path": "policy.mileage_rate", "description": "mileage rate in the policy"},
+      {"name": "miles_times_rate", "op": "compute", "expr": "round(total_miles * rate, 2)", "description": "total miles x policy rate"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "The agent used $0.65 instead of the policy rate of $0.67."
+  },
+  {
+    "id": "DEV-03",
+    "domain": "data_reporting",
+    "difficulty": "straightforward",
+    "source_data": {
+      "orders": [
+        {"order_id": 1, "qty": 4},
+        {"order_id": 2, "qty": 10},
+        {"order_id": 3, "qty": 7},
+        {"order_id": 4, "qty": 3}
+      ]
+    },
+    "task": "Report the average quantity per order.",
+    "rubric": ["Average quantity per order is 8.0."],
+    "deliverable": "Total quantity 24 across 4 orders. Average: 6.0 units per order.",
+    "checks": [
+      {"name": "qty_stats", "op": "stats", "table": "orders", "expr": "qty", "description": "count, sum, mean, median, min and max of qty"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "24 / 4 = 6.0. The rubric divided by 3."
+  },
+  {
+    "id": "DEV-04",
+    "domain": "budget",
+    "difficulty": "straightforward",
+    "source_data": {
+      "q3_spend": [
+        {"department": "Legal", "amount": 18000},
+        {"department": "IT", "amount": 52000}
+      ]
+    },
+    "task": "Compare each department's Q3 spend with its Q4 forecast and report the difference.",
+    "rubric": ["Reports Q4 forecast minus Q3 spend for Legal and IT."],
+    "deliverable": "No Q4 forecast was provided, so the comparison cannot be made. Q3 spend: Legal $18,000, IT $52,000.",
+    "checks": [
+      {"name": "q3_by_department", "op": "group", "table": "q3_spend", "by": "department", "expr": "amount", "agg": "sum", "description": "Q3 spend by department"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task references a Q4 forecast that is not in the source data."
+  }
+]

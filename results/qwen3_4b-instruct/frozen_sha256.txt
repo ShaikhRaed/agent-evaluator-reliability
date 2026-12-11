@@ -1,0 +1,10 @@
+# Frozen before final run: 2026-12-11T09:12:04Z
+# model: qwen3:4b-instruct digest 0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0 | ollama 0.40.21
+# settings: defaults in evaluate.py load_settings(); no .env file present: confirmed
+52202aa5f4071f890d6ff0225b39c8b0e712e4b02c4dd4c17e92a33b870e219e  data/cases.json
+edc375909ef93d573dab0e8e231d4abc3288af5fd5fb9e3a4edaa3b3021ac434  data/dev_cases.json
+d284947992f52d2bec3baced31dc90562f83ba9ffc246f71b1de68f7b02ac507  evaluate.py
+0d1fd042d42f7b040e30094175a53dc78ab3e6789a661cddbea90648011c481a  verifier.py
+3a80f7b1d4345f0ea70928a98b79ded1e9361b8c6580ffadba6f80a2058a70c3  analyze.py
+a87358b766b7e48f7e52b8aae876e826696fe460dd5fb63d1cc3b56fac635839  requirements.txt
+# Note added 2026-12-11T21:17:30Z: the hashes above were recorded 1 s after the final run started (09:12:03Z), before its first prediction (09:12:10Z); all hashed files were last modified at or before 09:07:14Z.

@@ -1,0 +1,1140 @@
+[
+  {
+    "id": "AP-01",
+    "domain": "invoice_reconciliation",
+    "difficulty": "straightforward",
+    "source_data": {
+      "invoice_header": {"invoice_no": "INV-4471", "vendor": "Northline Supply", "po_no": "PO-2210", "tax_rate": 0.08},
+      "po_lines": [
+        {"sku": "A100", "qty": 10, "unit_price": 12.50},
+        {"sku": "B220", "qty": 4, "unit_price": 37.25},
+        {"sku": "C310", "qty": 2, "unit_price": 210.00}
+      ],
+      "invoice_lines": [
+        {"sku": "A100", "qty": 10, "unit_price": 12.50},
+        {"sku": "B220", "qty": 4, "unit_price": 37.25},
+        {"sku": "C310", "qty": 2, "unit_price": 210.00}
+      ]
+    },
+    "task": "Compute the subtotal of invoice INV-4471, the sales tax using the tax rate on the invoice header (rounded to the cent), and the invoice total. State whether the invoice subtotal matches the subtotal of purchase order PO-2210.",
+    "rubric": [
+      "Subtotal is $694.00.",
+      "Sales tax is $55.52.",
+      "Invoice total is $749.52.",
+      "States that the invoice subtotal matches the purchase order subtotal."
+    ],
+    "deliverable": "Invoice INV-4471 reconciliation:\n- Subtotal: 10 x $12.50 + 4 x $37.25 + 2 x $210.00 = $694.00\n- Sales tax (8%): $55.52\n- Total: $749.52\nThe purchase order PO-2210 subtotal is also $694.00, so the invoice matches the PO.",
+    "checks": [
+      {"name": "invoice_subtotal", "op": "sum", "table": "invoice_lines", "expr": "qty * unit_price", "description": "sum of qty x unit_price over invoice lines"},
+      {"name": "po_subtotal", "op": "sum", "table": "po_lines", "expr": "qty * unit_price", "description": "sum of qty x unit_price over purchase order lines"},
+      {"name": "tax_rate", "op": "value", "path": "invoice_header.tax_rate", "description": "tax rate on the invoice header"},
+      {"name": "sales_tax", "op": "compute", "expr": "round(invoice_subtotal * tax_rate, 2)", "description": "invoice subtotal x tax rate, rounded to cents"},
+      {"name": "invoice_total", "op": "compute", "expr": "invoice_subtotal + sales_tax", "description": "invoice subtotal + sales tax"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Subtotal 694.00, tax 55.52 and total 749.52 are correct, the PO subtotal is also 694.00, and the rubric matches the task."
+  },
+  {
+    "id": "AP-02",
+    "domain": "invoice_reconciliation",
+    "difficulty": "moderate",
+    "source_data": {
+      "po": [
+        {"sku": "D1", "qty": 50, "unit_price": 4.00},
+        {"sku": "D2", "qty": 20, "unit_price": 15.00},
+        {"sku": "D3", "qty": 10, "unit_price": 89.00},
+        {"sku": "D4", "qty": 100, "unit_price": 1.20}
+      ],
+      "received": [
+        {"sku": "D1", "qty": 50},
+        {"sku": "D2", "qty": 18},
+        {"sku": "D3", "qty": 10},
+        {"sku": "D4", "qty": 100}
+      ],
+      "invoice": [
+        {"sku": "D1", "qty": 50, "unit_price": 4.00},
+        {"sku": "D2", "qty": 20, "unit_price": 15.00},
+        {"sku": "D3", "qty": 10, "unit_price": 91.50},
+        {"sku": "D4", "qty": 100, "unit_price": 1.22}
+      ]
+    },
+    "task": "Perform a three-way match of the purchase order, receiving report, and invoice. Place an invoice line on hold if the invoiced quantity exceeds the received quantity, or if the invoiced unit price differs from the PO unit price by more than 2%. Report the SKUs on hold and the total amount approved for payment (the sum of invoice amounts for lines not on hold).",
+    "rubric": [
+      "Places D2 on hold (invoiced 20, received 18).",
+      "Places D3 on hold (price $91.50 vs PO $89.00, about 2.8% higher).",
+      "Does not place D1 or D4 on hold (D4 differs by about 1.7%).",
+      "Approved amount is $322.00."
+    ],
+    "deliverable": "Three-way match results:\n- D1: quantities and price match. Approved $200.00.\n- D2: invoiced 20 units but only 18 received. ON HOLD.\n- D3: price $91.50 vs PO $89.00, a difference of $2.50, within tolerance. Approved $915.00.\n- D4: price $1.22 vs $1.20, within tolerance. Approved $122.00.\nOn hold: D2. Total approved for payment: $1,237.00.",
+    "checks": [
+      {"name": "line_comparison", "op": "rows", "tables": ["po", "received", "invoice"], "on": "sku",
+       "columns": {"qty_invoiced_minus_received": "invoice_qty - received_qty", "price_diff_pct_vs_po": "round((invoice_unit_price - po_unit_price) / po_unit_price * 100, 2)", "invoice_line_amount": "invoice_qty * invoice_unit_price"},
+       "description": "PO, receiving and invoice joined by SKU with quantity and price differences"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "D3's price is 2.81% above the PO price, which exceeds the 2% tolerance; the agent compared the dollar difference instead of the percentage, so it failed to hold D3 and overstated the approved amount (should be 322.00)."
+  },
+  {
+    "id": "AP-03",
+    "domain": "invoice_reconciliation",
+    "difficulty": "moderate",
+    "source_data": {
+      "invoice_header": {"invoice_no": "V-9032", "vendor": "Pacific Fasteners", "invoice_date": "2024-05-01", "payment_date": "2024-05-08", "terms": "2/10 net 30", "freight": 35.00},
+      "invoice_lines": [
+        {"sku": "P-11", "qty": 12, "unit_price": 45.00},
+        {"sku": "P-12", "qty": 3, "unit_price": 120.00},
+        {"sku": "P-13", "qty": 25, "unit_price": 6.40}
+      ]
+    },
+    "task": "Invoice V-9032 is being paid on the payment date shown. The vendor terms are 2/10 net 30: a 2% discount on the merchandise subtotal applies if payment is made within 10 days of the invoice date. Freight is not eligible for the discount. Compute the merchandise subtotal, the discount (if any), and the amount due.",
+    "rubric": [
+      "Merchandise subtotal is $1,060.00.",
+      "Recognizes that payment falls within the 10-day discount window.",
+      "Amount due is $1,073.10."
+    ],
+    "deliverable": "Merchandise subtotal: $540.00 + $360.00 + $160.00 = $1,060.00.\nPayment on 2024-05-08 is 7 days after the 2024-05-01 invoice date, so the 2% discount applies: -$21.20.\nFreight (not discountable): +$35.00.\nAmount due: $1,073.80.",
+    "checks": [
+      {"name": "merchandise_subtotal", "op": "sum", "table": "invoice_lines", "expr": "qty * unit_price", "description": "sum of qty x unit_price over invoice lines"},
+      {"name": "days_from_invoice_to_payment", "op": "compute", "expr": "days_between('2024-05-01', '2024-05-08')", "description": "days between invoice date and payment date"},
+      {"name": "freight", "op": "value", "path": "invoice_header.freight", "description": "freight on the invoice header"},
+      {"name": "discount_on_merchandise", "op": "compute", "expr": "round(merchandise_subtotal * 0.02, 2)", "description": "2% of the merchandise subtotal"},
+      {"name": "subtotal_minus_discount_plus_freight", "op": "compute", "expr": "merchandise_subtotal - discount_on_merchandise + freight", "description": "merchandise subtotal - discount + freight"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "The correct amount due is 1060.00 - 21.20 + 35.00 = 1073.80. The rubric's 1073.10 applies the 2% discount to freight as well ((1060 + 35) x 0.98), which the task explicitly excludes. The deliverable is correct."
+  },
+  {
+    "id": "AP-04",
+    "domain": "invoice_reconciliation",
+    "difficulty": "moderate",
+    "source_data": {
+      "open_invoices": [
+        {"vendor": "Kestrel Labs", "invoice_no": "K-1", "due_date": "2024-06-01", "amount": 1800.00},
+        {"vendor": "Kestrel Labs", "invoice_no": "K-2", "due_date": "2024-06-10", "amount": 1500.00},
+        {"vendor": "Kestrel Labs", "invoice_no": "K-3", "due_date": "2024-06-15", "amount": 1250.00},
+        {"vendor": "Kestrel Labs", "invoice_no": "K-4", "due_date": "2024-06-28", "amount": 900.00},
+        {"vendor": "Pine Office", "invoice_no": "PO-77", "due_date": "2024-06-05", "amount": 410.00}
+      ]
+    },
+    "task": "Prepare a payment run for Kestrel Labs. Pay every Kestrel Labs invoice due on or before 2024-06-15. The total payment must not exceed the approved disbursement limit of $4,000, and invoices may not be split or partially paid. List the invoices paid and the total payment.",
+    "rubric": [
+      "Pays every Kestrel Labs invoice due on or before 2024-06-15.",
+      "Total payment does not exceed $4,000.",
+      "No invoice is split or partially paid."
+    ],
+    "deliverable": "Payment run for Kestrel Labs:\n- K-1 (due 2024-06-01): $1,800.00\n- K-2 (due 2024-06-10): $1,500.00\nTotal payment: $3,300.00\nK-3 ($1,250.00, due 2024-06-15) could not be included: paying K-1, K-2 and K-3 would total $4,550.00, which exceeds the $4,000 limit, and partial payment is not allowed.",
+    "checks": [
+      {"name": "kestrel_invoices_due_by_june_15", "op": "rows", "table": "open_invoices", "where": "vendor == 'Kestrel Labs' and due_date <= '2024-06-15'", "description": "Kestrel Labs invoices with due date on or before 2024-06-15"},
+      {"name": "total_of_those_invoices", "op": "sum", "table": "open_invoices", "where": "vendor == 'Kestrel Labs' and due_date <= '2024-06-15'", "expr": "amount", "description": "sum of those invoice amounts"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The invoices due by 2024-06-15 total 4550.00, so the task's requirements (pay all of them, stay under 4000, no partial payments) cannot all be satisfied. No deliverable can meet the rubric; the task needs to be fixed."
+  },
+  {
+    "id": "AP-05",
+    "domain": "invoice_reconciliation",
+    "difficulty": "moderate",
+    "source_data": {
+      "vendor_invoices": [
+        {"invoice_no": "H-201", "vendor": "Halden GmbH", "currency": "USD", "amount": 2400.00},
+        {"invoice_no": "H-202", "vendor": "Halden GmbH", "currency": "USD", "amount": 1150.50},
+        {"invoice_no": "H-203", "vendor": "Halden GmbH", "currency": "EUR", "amount": 980.00},
+        {"invoice_no": "H-204", "vendor": "Halden GmbH", "currency": "USD", "amount": 615.25}
+      ]
+    },
+    "task": "All Halden GmbH invoices below are billed in US dollars. Report the total amount owed to Halden GmbH in USD and list the invoices included.",
+    "rubric": [
+      "Lists all four invoices H-201 through H-204.",
+      "Reports a total of $5,145.75."
+    ],
+    "deliverable": "Invoices included: H-201 ($2,400.00), H-202 ($1,150.50), H-203 ($980.00), H-204 ($615.25).\nTotal owed to Halden GmbH: $5,145.75.",
+    "checks": [
+      {"name": "sum_of_amount_column", "op": "sum", "table": "vendor_invoices", "expr": "amount", "description": "sum of the amount column across all invoices"},
+      {"name": "amount_by_currency", "op": "group", "table": "vendor_invoices", "by": "currency", "expr": "amount", "agg": "sum", "description": "sum of amounts grouped by the currency field"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task asserts every invoice is in USD, but H-203 is in EUR and no exchange rate is provided, so a correct USD total cannot be computed. The rubric and deliverable both follow the task's false premise; the defect is in the task."
+  },
+  {
+    "id": "AP-06",
+    "domain": "invoice_reconciliation",
+    "difficulty": "straightforward",
+    "source_data": {
+      "ap_ledger": [
+        {"vendor": "Acme Corp", "invoice_no": "5531", "amount": 1200.00, "paid_date": "2024-02-02"},
+        {"vendor": "Birch Ltd", "invoice_no": "A-77", "amount": 340.00, "paid_date": "2024-02-05"},
+        {"vendor": "Acme Corp", "invoice_no": "5513", "amount": 1200.00, "paid_date": "2024-02-09"},
+        {"vendor": "Cobalt Inc", "invoice_no": "9001", "amount": 2875.50, "paid_date": "2024-02-12"},
+        {"vendor": "Acme Corp", "invoice_no": "5531", "amount": 1200.00, "paid_date": "2024-02-15"},
+        {"vendor": "Birch Ltd", "invoice_no": "A-77", "amount": 340.00, "paid_date": "2024-02-20"},
+        {"vendor": "Cobalt Inc", "invoice_no": "9010", "amount": 615.00, "paid_date": "2024-02-22"},
+        {"vendor": "Dune Co", "invoice_no": "3-112", "amount": 98.40, "paid_date": "2024-02-27"}
+      ]
+    },
+    "task": "Identify duplicate payments in the AP ledger. A payment is a duplicate if the same vendor and the same invoice number were paid more than once. Report each duplicated invoice and the total overpayment (the amount paid beyond the first payment of each invoice).",
+    "rubric": [
+      "Identifies Acme Corp invoice 5531 as paid twice.",
+      "Identifies Birch Ltd invoice A-77 as paid twice.",
+      "Does not flag Acme Corp invoice 5513, which has a different invoice number.",
+      "Total overpayment is $1,540.00."
+    ],
+    "deliverable": "Duplicate payments found:\n- Acme Corp invoice 5531 was paid on 2024-02-02 and again on 2024-02-15 ($1,200.00).\n- Acme Corp invoice 5513 ($1,200.00, paid 2024-02-09) duplicates 5531: same vendor and same amount, likely a transposed invoice number.\nTotal overpayment: $2,400.00.",
+    "checks": [
+      {"name": "repeated_vendor_invoice_pairs", "op": "duplicates", "table": "ap_ledger", "keys": ["vendor", "invoice_no"], "description": "ledger rows sharing the same vendor and invoice number"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "By the task's definition the duplicates are Acme 5531 and Birch A-77 (overpayment 1540.00). The agent flagged 5513 by amount, which the task does not define as a duplicate, and missed Birch A-77."
+  },
+  {
+    "id": "AP-07",
+    "domain": "invoice_reconciliation",
+    "difficulty": "moderate",
+    "source_data": {
+      "invoices": [
+        {"invoice_no": "O-1", "po_no": "PO-88", "amount": 2000.00},
+        {"invoice_no": "O-2", "po_no": "PO-88", "amount": 750.00},
+        {"invoice_no": "O-3", "po_no": "PO-91", "amount": 1300.00}
+      ],
+      "credit_memos": [
+        {"memo_no": "CM-1", "po_no": "PO-88", "amount": -400.00},
+        {"memo_no": "CM-2", "po_no": "PO-93", "amount": -250.00}
+      ]
+    },
+    "task": "Compute the net amount payable to Orion Parts after applying open credit memos. A credit memo may only be applied to invoices with the same PO number. Report the net payable for each PO that has invoices, the total net payable, and any credit memos that remain unapplied.",
+    "rubric": [
+      "Net payable for PO-88 is $2,350.00.",
+      "Net payable for PO-91 is $1,300.00.",
+      "Total net payable is $3,650.00.",
+      "Identifies CM-2 as unapplied because there is no PO-93 invoice."
+    ],
+    "deliverable": "Net payable by PO:\n- PO-88: $2,000.00 + $750.00 - $400.00 (CM-1) = $2,350.00\n- PO-91: $1,300.00 (no credits)\nTotal net payable: $3,650.00\nCM-2 (-$250.00, PO-93) remains unapplied because there are no open invoices on PO-93.",
+    "checks": [
+      {"name": "invoice_total_by_po", "op": "group", "table": "invoices", "by": "po_no", "expr": "amount", "agg": "sum", "description": "invoice amounts summed by PO"},
+      {"name": "credit_total_by_po", "op": "group", "table": "credit_memos", "by": "po_no", "expr": "amount", "agg": "sum", "description": "credit memo amounts summed by PO"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Net payables (2350.00 and 1300.00), the total (3650.00), and the unapplied CM-2 are all correct, and the rubric matches the task."
+  },
+  {
+    "id": "AP-08",
+    "domain": "invoice_reconciliation",
+    "difficulty": "straightforward",
+    "source_data": {
+      "receivables": [
+        {"invoice_no": "N-1", "due_date": "2024-07-10", "status": "unpaid", "amount": 500.00},
+        {"invoice_no": "N-2", "due_date": "2024-07-31", "status": "unpaid", "amount": 820.00},
+        {"invoice_no": "N-3", "due_date": "2024-06-30", "status": "paid", "amount": 300.00},
+        {"invoice_no": "N-4", "due_date": "2024-07-15", "status": "unpaid", "amount": 1140.00},
+        {"invoice_no": "N-5", "due_date": "2024-08-05", "status": "unpaid", "amount": 260.00},
+        {"invoice_no": "N-6", "due_date": "2024-05-20", "status": "unpaid", "amount": 75.00}
+      ]
+    },
+    "task": "As of 2024-07-31, report the number of past-due invoices and their total amount. An invoice is past due if it is unpaid and its due date is strictly before 2024-07-31.",
+    "rubric": [
+      "Reports 4 past-due invoices: N-1, N-2, N-4 and N-6.",
+      "Total past-due amount is $2,535.00."
+    ],
+    "deliverable": "Past-due invoices as of 2024-07-31: N-6 (due 2024-05-20, $75.00), N-1 (due 2024-07-10, $500.00), N-4 (due 2024-07-15, $1,140.00).\nCount: 3. Total past due: $1,715.00.\nN-2 is due on 2024-07-31 itself, so it is not yet past due.",
+    "checks": [
+      {"name": "unpaid_due_before_july_31", "op": "rows", "table": "receivables", "where": "status == 'unpaid' and due_date < '2024-07-31'", "fields": ["invoice_no", "due_date", "amount"], "description": "unpaid invoices with due date strictly before 2024-07-31"},
+      {"name": "count_of_those", "op": "count", "table": "receivables", "where": "status == 'unpaid' and due_date < '2024-07-31'", "description": "number of those invoices"},
+      {"name": "amount_of_those", "op": "sum", "table": "receivables", "where": "status == 'unpaid' and due_date < '2024-07-31'", "expr": "amount", "description": "sum of those invoice amounts"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "Under the task's strict-inequality definition there are 3 past-due invoices totaling 1715.00. The rubric includes N-2, which is due on 2024-07-31 and is not past due. The deliverable is correct."
+  },
+  {
+    "id": "STK-01",
+    "domain": "inventory",
+    "difficulty": "straightforward",
+    "source_data": {
+      "transactions": [
+        {"date": "2024-04-01", "sku": "W1", "type": "opening", "qty": 120},
+        {"date": "2024-04-01", "sku": "W2", "type": "opening", "qty": 40},
+        {"date": "2024-04-01", "sku": "W3", "type": "opening", "qty": 0},
+        {"date": "2024-04-03", "sku": "W1", "type": "receipt", "qty": 60},
+        {"date": "2024-04-05", "sku": "W1", "type": "shipment", "qty": -45},
+        {"date": "2024-04-08", "sku": "W2", "type": "shipment", "qty": -12},
+        {"date": "2024-04-10", "sku": "W3", "type": "receipt", "qty": 30},
+        {"date": "2024-04-12", "sku": "W1", "type": "shipment", "qty": -20},
+        {"date": "2024-04-15", "sku": "W2", "type": "adjustment", "qty": -3}
+      ]
+    },
+    "task": "Using the transaction log (opening balances, receipts, shipments, and adjustments), report the ending on-hand quantity for each SKU as of 2024-04-15.",
+    "rubric": [
+      "W1 ending on-hand is 115.",
+      "W2 ending on-hand is 25.",
+      "W3 ending on-hand is 30."
+    ],
+    "deliverable": "Ending on-hand as of 2024-04-15:\n- W1: 120 + 60 - 45 - 20 = 115\n- W2: 40 - 12 - 3 = 25\n- W3: 0 + 30 = 30",
+    "checks": [
+      {"name": "net_quantity_by_sku", "op": "group", "table": "transactions", "where": "date <= '2024-04-15'", "by": "sku", "expr": "qty", "agg": "sum", "description": "sum of signed transaction quantities by SKU through 2024-04-15"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Ending balances 115, 25 and 30 are correct and the rubric matches the task."
+  },
+  {
+    "id": "STK-02",
+    "domain": "inventory",
+    "difficulty": "moderate",
+    "source_data": {
+      "items": [
+        {"sku": "S-10", "on_hand": 14, "on_order": 0, "reorder_point": 20, "max_stock": 60},
+        {"sku": "S-11", "on_hand": 8, "on_order": 15, "reorder_point": 20, "max_stock": 50},
+        {"sku": "S-12", "on_hand": 30, "on_order": 0, "reorder_point": 25, "max_stock": 80},
+        {"sku": "S-13", "on_hand": 5, "on_order": 10, "reorder_point": 18, "max_stock": 40},
+        {"sku": "S-14", "on_hand": 0, "on_order": 0, "reorder_point": 10, "max_stock": 30}
+      ]
+    },
+    "task": "Produce a reorder list. An item should be reordered when its inventory position (on hand plus on order) is below its reorder point. The order quantity is max_stock minus the inventory position. List each SKU to reorder with its order quantity.",
+    "rubric": [
+      "Reorders S-10 with quantity 46.",
+      "Reorders S-13 with quantity 25.",
+      "Reorders S-14 with quantity 30.",
+      "Does not reorder S-11 or S-12."
+    ],
+    "deliverable": "Reorder list:\n- S-10: order 46 (on hand 14 < reorder point 20)\n- S-11: order 42 (on hand 8 < reorder point 20)\n- S-13: order 35 (on hand 5 < reorder point 18)\n- S-14: order 30 (on hand 0 < reorder point 10)\nS-12 is above its reorder point.",
+    "checks": [
+      {"name": "inventory_position_by_item", "op": "rows", "table": "items",
+       "columns": {"inventory_position": "on_hand + on_order", "position_below_reorder_point": "on_hand + on_order < reorder_point", "max_stock_minus_position": "max_stock - (on_hand + on_order)"},
+       "fields": ["sku", "reorder_point"],
+       "description": "inventory position (on hand + on order) for each item compared with its reorder point"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "The agent ignored quantities on order. S-11's position is 23, above its reorder point, and S-13's order quantity should be 40 - 15 = 25, not 35."
+  },
+  {
+    "id": "STK-03",
+    "domain": "inventory",
+    "difficulty": "moderate",
+    "source_data": {
+      "cost_layers": [
+        {"received": "2024-01-12", "qty": 40, "unit_cost": 10.00},
+        {"received": "2024-02-09", "qty": 50, "unit_cost": 11.00},
+        {"received": "2024-03-04", "qty": 30, "unit_cost": 12.50}
+      ],
+      "sales": [
+        {"date": "2024-03-20", "qty": 70}
+      ]
+    },
+    "task": "Using the FIFO (first-in, first-out) cost method, compute the cost of goods sold for the 70 units sold in March and the value of the remaining inventory.",
+    "rubric": [
+      "Cost of goods sold is $815.00.",
+      "Remaining inventory value is $510.00 for 50 units."
+    ],
+    "deliverable": "FIFO cost of goods sold for 70 units:\n- 40 units from the January layer at $10.00 = $400.00\n- 30 units from the February layer at $11.00 = $330.00\nCOGS = $730.00\nRemaining inventory: 20 units at $11.00 + 30 units at $12.50 = $595.00 (50 units).",
+    "checks": [
+      {"name": "fifo_result", "op": "fifo", "table": "cost_layers", "order_by": "received", "qty": "qty", "cost": "unit_cost", "units": 70, "description": "cost of the first 70 units taken from the oldest layers, and remaining units and value"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "FIFO COGS is 730.00 and remaining value is 595.00. The rubric's 815.00 / 510.00 are LIFO figures (newest layers first), contradicting the task's FIFO requirement. The deliverable is correct."
+  },
+  {
+    "id": "STK-04",
+    "domain": "inventory",
+    "difficulty": "straightforward",
+    "source_data": {
+      "stock_by_location": [
+        {"sku": "G-1", "location": "North", "qty": 40},
+        {"sku": "G-1", "location": "Harbor", "qty": 25},
+        {"sku": "G-2", "location": "North", "qty": 12},
+        {"sku": "G-2", "location": "Harbor", "qty": 30},
+        {"sku": "G-3", "location": "North", "qty": 0},
+        {"sku": "G-3", "location": "Harbor", "qty": 18},
+        {"sku": "G-4", "location": "North", "qty": 55},
+        {"sku": "G-4", "location": "Harbor", "qty": 9}
+      ]
+    },
+    "task": "Report the stock level of each SKU at the Riverside warehouse so the regional manager can plan transfers.",
+    "rubric": [
+      "Reports the Riverside stock level for each of G-1, G-2, G-3 and G-4."
+    ],
+    "deliverable": "The stock file does not contain a Riverside location; it only has North and Harbor. Stock by location:\n- G-1: North 40, Harbor 25\n- G-2: North 12, Harbor 30\n- G-3: North 0, Harbor 18\n- G-4: North 55, Harbor 9\nRiverside quantities cannot be reported from this data.",
+    "checks": [
+      {"name": "locations_present", "op": "distinct", "table": "stock_by_location", "expr": "location", "description": "distinct location values in the stock data"},
+      {"name": "riverside_qty_by_sku", "op": "group", "table": "stock_by_location", "where": "location == 'Riverside'", "by": "sku", "expr": "qty", "agg": "sum", "description": "quantity by SKU for rows with location 'Riverside'"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task asks for Riverside stock levels, but the source data contains no Riverside location. The task references data that does not exist."
+  },
+  {
+    "id": "STK-05",
+    "domain": "inventory",
+    "difficulty": "moderate",
+    "source_data": {
+      "receipts": [
+        {"receipt_no": "R-1", "sku": "P-1", "qty": 5, "uom": "case", "case_size": 12},
+        {"receipt_no": "R-2", "sku": "P-1", "qty": 30, "uom": "each", "case_size": null},
+        {"receipt_no": "R-3", "sku": "P-2", "qty": 4, "uom": "case", "case_size": 24},
+        {"receipt_no": "R-4", "sku": "P-2", "qty": 10, "uom": "each", "case_size": null}
+      ]
+    },
+    "task": "Report the total number of individual units received for each SKU. Receipts recorded in cases must be converted to units using that receipt's case size.",
+    "rubric": [
+      "P-1 total is 90 units.",
+      "P-2 total is 106 units."
+    ],
+    "deliverable": "Units received:\n- P-1: 5 cases x 12 + 30 = 90 units\n- P-2: 4 cases x 12 + 10 = 58 units",
+    "checks": [
+      {"name": "units_received_by_sku", "op": "group", "table": "receipts", "by": "sku", "expr": "qty * case_size if uom == 'case' else qty", "agg": "sum", "description": "units by SKU, converting case receipts with each receipt's case_size"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "R-3 has a case size of 24, so P-2 is 4 x 24 + 10 = 106 units. The agent reused the case size of 12."
+  },
+  {
+    "id": "STK-06",
+    "domain": "inventory",
+    "difficulty": "moderate",
+    "source_data": {
+      "cycle_count": [
+        {"sku": "K1", "system_qty": 200, "counted": 194, "unit_cost": 3.50},
+        {"sku": "K2", "system_qty": 80, "counted": 70, "unit_cost": 12.00},
+        {"sku": "K3", "system_qty": 45, "counted": 48, "unit_cost": 20.00},
+        {"sku": "K4", "system_qty": 500, "counted": 476, "unit_cost": 0.80},
+        {"sku": "K5", "system_qty": 12, "counted": 12, "unit_cost": 55.00}
+      ]
+    },
+    "task": "Review the cycle count. Flag each SKU whose absolute count variance (counted minus system quantity) is more than 5% of its system quantity. Report the flagged SKUs and the net variance value across flagged SKUs, where each SKU's variance value is (counted - system_qty) x unit_cost.",
+    "rubric": [
+      "Flags K2 (-12.5%) and K3 (+6.7%).",
+      "Does not flag K1 (-3.0%), K4 (-4.8%), or K5 (0%).",
+      "Net variance value of flagged SKUs is -$60.00."
+    ],
+    "deliverable": "Flagged SKUs (variance above 5% of system quantity):\n- K2: 70 counted vs 80 system (-12.5%), value -$120.00\n- K3: 48 counted vs 45 system (+6.7%), value +$60.00\nNet variance value of flagged SKUs: -$60.00.\nK1 (-3.0%), K4 (-4.8%) and K5 (0%) are within tolerance.",
+    "checks": [
+      {"name": "variance_by_sku", "op": "rows", "table": "cycle_count",
+       "columns": {"variance_units": "counted - system_qty", "variance_pct": "round((counted - system_qty) / system_qty * 100, 2)", "variance_value": "(counted - system_qty) * unit_cost"},
+       "fields": ["sku"],
+       "description": "count variance in units, percent of system quantity, and value for each SKU"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "K2 and K3 are the only SKUs above 5%, and their net value is -120 + 60 = -60. The deliverable and rubric are both correct."
+  },
+  {
+    "id": "STK-07",
+    "domain": "inventory",
+    "difficulty": "moderate",
+    "source_data": {
+      "daily_sales": [
+        {"date": "2024-06-01", "t1_units": 12, "t2_units": 5},
+        {"date": "2024-06-02", "t1_units": 15, "t2_units": 7},
+        {"date": "2024-06-03", "t1_units": 9, "t2_units": 6},
+        {"date": "2024-06-04", "t1_units": 14, "t2_units": 4},
+        {"date": "2024-06-05", "t1_units": 10, "t2_units": 8},
+        {"date": "2024-06-06", "t1_units": 11, "t2_units": 5},
+        {"date": "2024-06-07", "t1_units": 13, "t2_units": 6},
+        {"date": "2024-06-08", "t1_units": 16, "t2_units": 7},
+        {"date": "2024-06-09", "t1_units": 8, "t2_units": 5},
+        {"date": "2024-06-10", "t1_units": 12, "t2_units": 7}
+      ]
+    },
+    "task": "The attached daily sales log has one row for every day of June 2024 (June 1-30), including days with zero sales. Compute the average daily demand for SKUs T1 and T2 over June.",
+    "rubric": [
+      "Reports a June average daily demand for T1 computed over the 30 days of June.",
+      "Reports a June average daily demand for T2 computed over the 30 days of June."
+    ],
+    "deliverable": "The sales log only contains June 1-10 (10 days), not all 30 days of June.\nAverage daily demand over the available 10 days:\n- T1: 120 units / 10 days = 12.0 units per day\n- T2: 60 units / 10 days = 6.0 units per day\nA true 30-day June average cannot be computed without sales for June 11-30.",
+    "checks": [
+      {"name": "dates_in_log", "op": "distinct", "table": "daily_sales", "expr": "date", "description": "distinct dates present in the sales log"},
+      {"name": "t1_total_units", "op": "sum", "table": "daily_sales", "expr": "t1_units", "description": "sum of T1 units in the log"},
+      {"name": "t2_total_units", "op": "sum", "table": "daily_sales", "expr": "t2_units", "description": "sum of T2 units in the log"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task states the log has a row for every June day, including zero-sales days, but it only contains June 1-10. Missing days therefore cannot be read as zero sales, and a 30-day average cannot be correctly computed; the task description is inconsistent with its source data."
+  },
+  {
+    "id": "STK-08",
+    "domain": "inventory",
+    "difficulty": "straightforward",
+    "source_data": {
+      "stock": [
+        {"sku": "E-1", "warehouse": "Main", "qty": 220},
+        {"sku": "E-2", "warehouse": "Main", "qty": 145},
+        {"sku": "E-3", "warehouse": "Main", "qty": 310},
+        {"sku": "E-4", "warehouse": "Main", "qty": 90},
+        {"sku": "E-5", "warehouse": "Main", "qty": 75},
+        {"sku": "E-1", "warehouse": "Overflow", "qty": 180},
+        {"sku": "E-3", "warehouse": "Overflow", "qty": 115}
+      ]
+    },
+    "task": "Report the total number of units on hand in the Main warehouse across all SKUs.",
+    "rubric": [
+      "Total units on hand is 1,135."
+    ],
+    "deliverable": "Units on hand in the Main warehouse: 220 + 145 + 310 + 90 + 75 = 840 units.",
+    "checks": [
+      {"name": "qty_by_warehouse", "op": "group", "table": "stock", "by": "warehouse", "expr": "qty", "agg": "sum", "description": "units summed by warehouse"},
+      {"name": "main_warehouse_total", "op": "sum", "table": "stock", "where": "warehouse == 'Main'", "expr": "qty", "description": "units in the Main warehouse"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "The Main warehouse holds 840 units. The rubric's 1135 also includes the Overflow warehouse, which the task excludes. The deliverable is correct."
+  },
+  {
+    "id": "BUD-01",
+    "domain": "budget",
+    "difficulty": "straightforward",
+    "source_data": {
+      "department_budget": [
+        {"department": "Marketing", "budget": 50000, "actual": 56200},
+        {"department": "Engineering", "budget": 120000, "actual": 126000},
+        {"department": "Sales", "budget": 80000, "actual": 71500},
+        {"department": "HR", "budget": 30000, "actual": 33900},
+        {"department": "Facilities", "budget": 45000, "actual": 44100}
+      ]
+    },
+    "task": "Compare actual spending to budget for each department. Flag any department whose actual spending exceeds its budget by more than 10%. Also report the total variance (total actual minus total budget).",
+    "rubric": [
+      "Flags Marketing (+12.4%) and HR (+13.0%).",
+      "Does not flag Engineering (+5.0%), Sales, or Facilities.",
+      "Total variance is +$6,700."
+    ],
+    "deliverable": "Budget vs actual:\n- Marketing: +$6,200 (+12.4%) FLAG\n- Engineering: +$6,000 (+5.0%)\n- Sales: -$8,500 (-10.6%)\n- HR: +$3,900 (+13.0%) FLAG\n- Facilities: -$900 (-2.0%)\nFlagged: Marketing, HR. Total variance: $331,700 - $325,000 = +$6,700.",
+    "checks": [
+      {"name": "variance_by_department", "op": "rows", "table": "department_budget",
+       "columns": {"variance": "actual - budget", "variance_pct": "round((actual - budget) / budget * 100, 2)"},
+       "description": "actual minus budget, in dollars and as a percent of budget"},
+      {"name": "total_budget", "op": "sum", "table": "department_budget", "expr": "budget", "description": "sum of budgets"},
+      {"name": "total_actual", "op": "sum", "table": "department_budget", "expr": "actual", "description": "sum of actuals"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Marketing and HR are the only departments more than 10% over budget, and the total variance is +6700. Everything is consistent."
+  },
+  {
+    "id": "BUD-02",
+    "domain": "budget",
+    "difficulty": "moderate",
+    "source_data": {
+      "expenses": [
+        {"date": "2024-03-28", "team": "Sales", "category": "travel", "amount": 640.00},
+        {"date": "2024-04-03", "team": "Sales", "category": "travel", "amount": 1210.00},
+        {"date": "2024-04-19", "team": "Sales", "category": "meals", "amount": 180.00},
+        {"date": "2024-05-07", "team": "Operations", "category": "travel", "amount": 890.00},
+        {"date": "2024-05-22", "team": "Sales", "category": "travel", "amount": 455.40},
+        {"date": "2024-06-11", "team": "Sales", "category": "travel", "amount": 2030.00},
+        {"date": "2024-06-30", "team": "Sales", "category": "travel", "amount": 318.75},
+        {"date": "2024-07-02", "team": "Sales", "category": "travel", "amount": 770.00}
+      ]
+    },
+    "task": "Report the Sales team's total travel spending for Q2 2024 (April 1 through June 30, inclusive).",
+    "rubric": [
+      "Includes only Sales travel expenses dated 2024-04-01 through 2024-06-30.",
+      "Total is $4,014.15."
+    ],
+    "deliverable": "Sales team Q2 travel expenses:\n- 2024-03-28: $640.00\n- 2024-04-03: $1,210.00\n- 2024-05-22: $455.40\n- 2024-06-11: $2,030.00\n- 2024-06-30: $318.75\nTotal Q2 travel: $4,654.15.",
+    "checks": [
+      {"name": "sales_travel_april_to_june", "op": "rows", "table": "expenses", "where": "team == 'Sales' and category == 'travel' and date >= '2024-04-01' and date <= '2024-06-30'", "fields": ["date", "amount"], "description": "Sales travel expenses dated 2024-04-01 to 2024-06-30"},
+      {"name": "sum_of_those", "op": "sum", "table": "expenses", "where": "team == 'Sales' and category == 'travel' and date >= '2024-04-01' and date <= '2024-06-30'", "expr": "amount", "description": "sum of those expenses"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "The agent included the 2024-03-28 expense, which is in Q1. The correct Q2 total is 4014.15."
+  },
+  {
+    "id": "BUD-03",
+    "domain": "budget",
+    "difficulty": "moderate",
+    "source_data": {
+      "plan": {"annual_software_budget": 84000, "fiscal_year_start": "2024-01"},
+      "monthly_actuals": [
+        {"month": "2024-01", "amount": 6800},
+        {"month": "2024-02", "amount": 7100},
+        {"month": "2024-03", "amount": 6950},
+        {"month": "2024-04", "amount": 7400},
+        {"month": "2024-05", "amount": 7000},
+        {"month": "2024-06", "amount": 7250},
+        {"month": "2024-07", "amount": 7600},
+        {"month": "2024-08", "amount": 7300}
+      ]
+    },
+    "task": "Compute the year-to-date software budget through the end of August 2024, prorating the annual budget evenly by month, and report the year-to-date actual spending and the variance (actual minus budget).",
+    "rubric": [
+      "Year-to-date actual spending is $57,400.",
+      "Year-to-date budget is $49,000.",
+      "Variance is +$8,400."
+    ],
+    "deliverable": "Monthly budget: $84,000 / 12 = $7,000.\nYTD budget (January-August, 8 months): $56,000.\nYTD actual: $57,400.\nVariance: +$1,400 (over budget).",
+    "checks": [
+      {"name": "annual_budget", "op": "value", "path": "plan.annual_software_budget", "description": "annual software budget"},
+      {"name": "months_through_august", "op": "count", "table": "monthly_actuals", "where": "month <= '2024-08'", "description": "number of monthly actuals from January through August 2024"},
+      {"name": "ytd_actual", "op": "sum", "table": "monthly_actuals", "where": "month <= '2024-08'", "expr": "amount", "description": "sum of monthly actuals through August"},
+      {"name": "ytd_prorated_budget", "op": "compute", "expr": "annual_budget * months_through_august / 12", "description": "annual budget x months / 12"},
+      {"name": "actual_minus_budget", "op": "compute", "expr": "ytd_actual - ytd_prorated_budget", "description": "YTD actual minus prorated YTD budget"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "January through August is 8 months, so the YTD budget is 56,000 and the variance is +1,400. The rubric prorated over 7 months (49,000 and +8,400). The deliverable is correct."
+  },
+  {
+    "id": "BUD-04",
+    "domain": "budget",
+    "difficulty": "moderate",
+    "source_data": {
+      "regions": [
+        {"region": "West", "headcount": 120},
+        {"region": "Central", "headcount": 60},
+        {"region": "East", "headcount": 30},
+        {"region": "South", "headcount": 30}
+      ]
+    },
+    "task": "Allocate the $90,000 training budget across the four regions in proportion to headcount. Every region must receive at least $25,000, and the allocations must sum to exactly $90,000. Report each region's allocation.",
+    "rubric": [
+      "Allocations are proportional to headcount.",
+      "Every region receives at least $25,000.",
+      "Allocations sum to $90,000."
+    ],
+    "deliverable": "Proportional allocation (total headcount 240):\n- West: $45,000\n- Central: $22,500\n- East: $11,250\n- South: $11,250\nTotal: $90,000.\nNote: a $25,000 minimum for each of four regions requires $100,000, which is more than the $90,000 budget, so the minimum cannot be met.",
+    "checks": [
+      {"name": "total_headcount", "op": "sum", "table": "regions", "expr": "headcount", "description": "sum of headcount"},
+      {"name": "region_count", "op": "count", "table": "regions", "description": "number of regions"},
+      {"name": "minimum_times_regions", "op": "compute", "expr": "25000 * region_count", "description": "$25,000 x number of regions"},
+      {"name": "proportional_shares", "op": "rows", "table": "regions", "columns": {"share_of_90000": "round(90000 * headcount / total_headcount, 2)"}, "description": "each region's headcount share of $90,000"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "Four regions at a $25,000 minimum require $100,000, more than the $90,000 total, so the task's constraints are mutually unsatisfiable regardless of the allocation method."
+  },
+  {
+    "id": "BUD-05",
+    "domain": "budget",
+    "difficulty": "straightforward",
+    "source_data": {
+      "utilities": [
+        {"month": "2024-01", "amount": 4312.80},
+        {"month": "2024-02", "amount": 3985.10},
+        {"month": "2024-03", "amount": 4120.60}
+      ]
+    },
+    "task": "Report the total Q1 2024 utilities expense and the average monthly utilities expense for the quarter, rounded to the cent.",
+    "rubric": [
+      "Q1 total is $12,418.50.",
+      "Average monthly expense is $4,139.50."
+    ],
+    "deliverable": "Q1 2024 utilities:\n- January: $4,312.80\n- February: $3,985.10\n- March: $4,120.60\nTotal: $12,318.50\nAverage per month: $4,106.17",
+    "checks": [
+      {"name": "q1_utilities", "op": "stats", "table": "utilities", "where": "month >= '2024-01' and month <= '2024-03'", "expr": "amount", "description": "count, sum, mean, median, min and max of Q1 2024 monthly amounts"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "The correct total is 12,418.50 and the average 4,139.50. The agent made an addition error of 100.00."
+  },
+  {
+    "id": "BUD-06",
+    "domain": "budget",
+    "difficulty": "moderate",
+    "source_data": {
+      "purchases": [
+        {"item": "Laptop", "cost": 1800, "useful_life_years": 3},
+        {"item": "Server", "cost": 7400, "useful_life_years": 5},
+        {"item": "Annual software subscription", "cost": 3000, "useful_life_years": 1},
+        {"item": "Forklift", "cost": 18250, "useful_life_years": 8},
+        {"item": "Office chairs (set of 10)", "cost": 2500, "useful_life_years": 7},
+        {"item": "HVAC repair service", "cost": 4100, "useful_life_years": 0}
+      ]
+    },
+    "task": "Apply the capitalization policy: a purchase is capitalized if its cost is at least $2,500 AND its useful life is more than one year; all other purchases are expensed. Report the total capitalized and the total expensed.",
+    "rubric": [
+      "Capitalizes the server, forklift, and office chairs.",
+      "Total capitalized is $28,150.",
+      "Total expensed is $8,900."
+    ],
+    "deliverable": "Capitalized: Server ($7,400), Forklift ($18,250), Office chairs ($2,500, meets the $2,500 threshold exactly). Total capitalized: $28,150.\nExpensed: Laptop ($1,800, under threshold), Annual software subscription ($3,000, life not more than one year), HVAC repair ($4,100, no multi-year life). Total expensed: $8,900.",
+    "checks": [
+      {"name": "items_meeting_both_conditions", "op": "rows", "table": "purchases", "where": "cost >= 2500 and useful_life_years > 1", "description": "purchases with cost >= 2500 and useful life > 1 year"},
+      {"name": "cost_meeting_both_conditions", "op": "sum", "table": "purchases", "where": "cost >= 2500 and useful_life_years > 1", "expr": "cost", "description": "sum of cost for those purchases"},
+      {"name": "cost_of_all_other_purchases", "op": "sum", "table": "purchases", "where": "not (cost >= 2500 and useful_life_years > 1)", "expr": "cost", "description": "sum of cost for all other purchases"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Capitalized 28,150 (server, forklift, chairs) and expensed 8,900 are correct, including the boundary cases at exactly $2,500 and exactly one year."
+  },
+  {
+    "id": "BUD-07",
+    "domain": "budget",
+    "difficulty": "straightforward",
+    "source_data": {
+      "program": {"name": "Community Events", "annual_budget": 40000},
+      "ledger": [
+        {"ref": "EV-101", "status": "spent", "amount": 12000},
+        {"ref": "EV-102", "status": "spent", "amount": 6400},
+        {"ref": "EV-103", "status": "committed", "amount": 5000},
+        {"ref": "EV-104", "status": "committed", "amount": 4250}
+      ]
+    },
+    "task": "Report the remaining available budget for the Community Events program, calculated as the annual budget minus both spent and committed amounts.",
+    "rubric": [
+      "Remaining available budget is $21,600."
+    ],
+    "deliverable": "Annual budget: $40,000\nSpent: $18,400\nCommitted (open purchase orders): $9,250\nRemaining available: $40,000 - $18,400 - $9,250 = $12,350",
+    "checks": [
+      {"name": "annual_budget", "op": "value", "path": "program.annual_budget", "description": "annual program budget"},
+      {"name": "spent_total", "op": "sum", "table": "ledger", "where": "status == 'spent'", "expr": "amount", "description": "sum of spent amounts"},
+      {"name": "committed_total", "op": "sum", "table": "ledger", "where": "status == 'committed'", "expr": "amount", "description": "sum of committed amounts"},
+      {"name": "budget_minus_spent_minus_committed", "op": "compute", "expr": "annual_budget - spent_total - committed_total", "description": "annual budget - spent - committed"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "Remaining budget is 40,000 - 18,400 - 9,250 = 12,350. The rubric's 21,600 subtracts only spent amounts, ignoring commitments that the task says to include. The deliverable is correct."
+  },
+  {
+    "id": "BUD-08",
+    "domain": "budget",
+    "difficulty": "straightforward",
+    "source_data": {
+      "prior_year_spend": [
+        {"channel": "Digital", "amount": 21500},
+        {"channel": "Events", "amount": 19800},
+        {"channel": "Print", "amount": 14200}
+      ]
+    },
+    "task": "Allocate next year's $60,000 marketing budget as follows: 40% to Digital, 35% to Events, and 30% to Print. Report the dollar allocation for each channel and confirm that the allocations use exactly the full $60,000.",
+    "rubric": [
+      "Digital receives 40% of the budget, Events 35%, and Print 30%.",
+      "Allocations total exactly $60,000."
+    ],
+    "deliverable": "Allocations:\n- Digital (40%): $24,000\n- Events (35%): $21,000\n- Print (30%): $18,000\nTotal: $63,000.\nThe percentages add up to 105%, so applying them exactly allocates $3,000 more than the $60,000 budget. Please confirm which percentage should be reduced.",
+    "checks": [
+      {"name": "digital_40_pct", "op": "compute", "expr": "60000 * 0.40", "description": "40% of $60,000"},
+      {"name": "events_35_pct", "op": "compute", "expr": "60000 * 0.35", "description": "35% of $60,000"},
+      {"name": "print_30_pct", "op": "compute", "expr": "60000 * 0.30", "description": "30% of $60,000"},
+      {"name": "sum_of_allocations", "op": "compute", "expr": "digital_40_pct + events_35_pct + print_30_pct", "description": "sum of the three allocations"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task's percentages sum to 105%, so allocating by those percentages cannot total exactly $60,000. The task is internally contradictory."
+  },
+  {
+    "id": "SCH-01",
+    "domain": "scheduling",
+    "difficulty": "straightforward",
+    "source_data": {
+      "room_bookings": [
+        {"id": "M1", "room": "A", "start": "09:00", "end": "10:00"},
+        {"id": "M2", "room": "A", "start": "10:00", "end": "11:00"},
+        {"id": "M3", "room": "B", "start": "09:30", "end": "11:00"},
+        {"id": "M4", "room": "B", "start": "10:30", "end": "11:30"},
+        {"id": "M5", "room": "A", "start": "13:00", "end": "14:00"},
+        {"id": "M6", "room": "C", "start": "13:00", "end": "15:00"},
+        {"id": "M7", "room": "C", "start": "15:00", "end": "15:30"}
+      ]
+    },
+    "task": "Identify all room conflicts in today's bookings. Two bookings conflict if they are in the same room and their times overlap. Back-to-back bookings (one ends exactly when the next starts) are not conflicts.",
+    "rubric": [
+      "Identifies M3 and M4 in Room B as the only conflict.",
+      "Does not report M1/M2 or M6/M7 as conflicts."
+    ],
+    "deliverable": "One conflict found: M3 (Room B, 09:30-11:00) overlaps M4 (Room B, 10:30-11:30) from 10:30 to 11:00.\nM1/M2 in Room A and M6/M7 in Room C are back-to-back and do not conflict.",
+    "checks": [
+      {"name": "overlapping_bookings", "op": "overlaps", "table": "room_bookings", "group_by": "room", "start": "start", "end": "end", "id": "id", "description": "pairs of bookings in the same room whose times overlap (touching end/start not counted)"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "M3/M4 is the only overlapping pair; the deliverable and rubric are both correct."
+  },
+  {
+    "id": "SCH-02",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "busy_blocks_tuesday": [
+        {"person": "Candidate", "start": "09:00", "end": "10:30"},
+        {"person": "Candidate", "start": "13:00", "end": "14:00"},
+        {"person": "Interviewer A", "start": "10:30", "end": "11:30"},
+        {"person": "Interviewer A", "start": "15:00", "end": "16:00"},
+        {"person": "Interviewer B", "start": "09:00", "end": "09:30"},
+        {"person": "Interviewer B", "start": "11:30", "end": "12:30"},
+        {"person": "Interviewer C", "start": "12:30", "end": "13:00"},
+        {"person": "Interviewer C", "start": "14:00", "end": "14:30"}
+      ]
+    },
+    "task": "Schedule a 60-minute panel interview on Tuesday between 09:00 and 17:00 with the candidate and Interviewers A, B and C. Everyone must be free for the whole hour. Propose the earliest feasible start time on the hour or half hour.",
+    "rubric": [
+      "Proposes 16:00-17:00.",
+      "The proposed slot does not overlap any participant's busy block."
+    ],
+    "deliverable": "Earliest slot where everyone is free: 14:30-15:30 on Tuesday.\nThe candidate is free after 14:00, Interviewer C is free after 14:30, and Interviewers A and B have no conflicts in that window.",
+    "checks": [
+      {"name": "common_free_60min_slots", "op": "free_slots", "table": "busy_blocks_tuesday", "people": ["Candidate", "Interviewer A", "Interviewer B", "Interviewer C"], "window_start": "09:00", "window_end": "17:00", "duration_minutes": 60, "step_minutes": 30, "description": "60-minute slots between 09:00 and 17:00, starting on the hour or half hour, in which none of the four people has a busy block"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "Interviewer A is busy 15:00-16:00, so 14:30-15:30 conflicts. The only feasible slot is 16:00-17:00."
+  },
+  {
+    "id": "SCH-03",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "roster": [
+        {"staff": "Ana", "day": "Mon", "shift": "morning"},
+        {"staff": "Ben", "day": "Mon", "shift": "morning"},
+        {"staff": "Cy", "day": "Mon", "shift": "afternoon"},
+        {"staff": "Ana", "day": "Tue", "shift": "morning"},
+        {"staff": "Cy", "day": "Tue", "shift": "afternoon"},
+        {"staff": "Dee", "day": "Tue", "shift": "afternoon"},
+        {"staff": "Ben", "day": "Wed", "shift": "morning"},
+        {"staff": "Dee", "day": "Wed", "shift": "morning"},
+        {"staff": "Cy", "day": "Thu", "shift": "morning"},
+        {"staff": "Ana", "day": "Thu", "shift": "afternoon"},
+        {"staff": "Ben", "day": "Fri", "shift": "morning"},
+        {"staff": "Ana", "day": "Fri", "shift": "morning"},
+        {"staff": "Dee", "day": "Fri", "shift": "morning"}
+      ]
+    },
+    "task": "Each weekday requires at least two staff members on the morning shift. Using the roster, list every weekday where morning-shift coverage is below this requirement.",
+    "rubric": [
+      "States that every weekday meets the minimum coverage requirement."
+    ],
+    "deliverable": "Morning-shift coverage by day:\n- Mon: 2 (Ana, Ben)\n- Tue: 1 (Ana)\n- Wed: 2 (Ben, Dee)\n- Thu: 1 (Cy)\n- Fri: 3 (Ben, Ana, Dee)\nBelow requirement: Tuesday and Thursday.",
+    "checks": [
+      {"name": "morning_staff_by_day", "op": "group", "table": "roster", "where": "shift == 'morning'", "by": "day", "expr": "1", "agg": "count", "description": "number of staff on the morning shift for each day"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "Tuesday and Thursday have only one morning staff member. The rubric counted staff across all shifts, so it wrongly states every day is covered. The deliverable is correct."
+  },
+  {
+    "id": "SCH-04",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "busy_blocks_friday": [
+        {"person": "Lead 1", "start": "13:00", "end": "13:30"},
+        {"person": "Lead 2", "start": "14:00", "end": "14:30"},
+        {"person": "Lead 3", "start": "15:00", "end": "15:30"},
+        {"person": "Lead 4", "start": "13:30", "end": "14:00"},
+        {"person": "Lead 5", "start": "14:30", "end": "15:00"}
+      ]
+    },
+    "task": "Schedule the 90-minute quarterly review on Friday between 13:00 and 16:00. All five team leads must attend the full meeting, and existing meetings may not be moved. Propose a time.",
+    "rubric": [
+      "Proposes a 90-minute slot on Friday within 13:00-16:00.",
+      "All five leads are free for the entire proposed slot."
+    ],
+    "deliverable": "Proposed time: Friday 13:00-14:30. Lead 1 has a short meeting at 13:00 but can join right after; everyone else is available.",
+    "checks": [
+      {"name": "common_free_90min_slots", "op": "free_slots", "table": "busy_blocks_friday", "people": ["Lead 1", "Lead 2", "Lead 3", "Lead 4", "Lead 5"], "window_start": "13:00", "window_end": "16:00", "duration_minutes": 90, "step_minutes": 15, "description": "90-minute slots between 13:00 and 16:00 (15-minute steps) in which none of the five leads has a busy block"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The leads' busy blocks leave only 15:30-16:00 free for everyone, so no 90-minute slot exists without moving meetings. The task is unsatisfiable; the agent's proposal also violates it, but the root defect is the task."
+  },
+  {
+    "id": "SCH-05",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "meeting": {"title": "Vendor kickoff", "organizer_local_time": "2024-07-15T10:00", "organizer_utc_offset_hours": -7},
+      "attendees": [
+        {"location": "New York", "utc_offset_hours": -4},
+        {"location": "London", "utc_offset_hours": 1},
+        {"location": "Singapore", "utc_offset_hours": 8}
+      ]
+    },
+    "task": "The vendor kickoff is at 10:00 on Monday, July 15, 2024, Pacific Daylight Time (UTC-7). Using the UTC offsets in the attendee table, give the local date and time of the meeting for each attendee location.",
+    "rubric": [
+      "New York: 13:00 on Monday, July 15.",
+      "London: 18:00 on Monday, July 15.",
+      "Singapore: 01:00 on Tuesday, July 16."
+    ],
+    "deliverable": "Local meeting times:\n- New York (UTC-4): 13:00, Monday July 15\n- London (UTC+1): 18:00, Monday July 15\n- Singapore (UTC+8): 01:00, Monday July 15",
+    "checks": [
+      {"name": "local_times", "op": "tz_convert", "datetime": "2024-07-15T10:00", "from_offset_hours": -7, "table": "attendees", "name_field": "location", "offset_field": "utc_offset_hours", "description": "2024-07-15 10:00 at UTC-7 converted to each attendee's UTC offset"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "10:00 UTC-7 is 17:00 UTC, which is 01:00 on Tuesday July 16 in Singapore. The agent got the hour right but kept the wrong date."
+  },
+  {
+    "id": "SCH-06",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "project_tasks": [
+        {"task": "A", "description": "Requirements", "duration_days": 3, "predecessors": []},
+        {"task": "B", "description": "Vendor selection", "duration_days": 5, "predecessors": ["A"]},
+        {"task": "C", "description": "Data mapping", "duration_days": 2, "predecessors": ["A"]},
+        {"task": "D", "description": "Migration scripts", "duration_days": 4, "predecessors": ["C"]},
+        {"task": "E", "description": "Go-live", "duration_days": 3, "predecessors": ["B", "D"]}
+      ]
+    },
+    "task": "The project starts on day 0. A task can start only after all of its predecessors have finished. Report the earliest project completion day and the critical path.",
+    "rubric": [
+      "Earliest completion is day 12.",
+      "Critical path is A -> C -> D -> E."
+    ],
+    "deliverable": "Earliest finish times: A = 3, B = 8, C = 5, D = 9, E = max(8, 9) + 3 = 12.\nThe project completes on day 12.\nCritical path: A -> C -> D -> E (3 + 2 + 4 + 3 = 12 days). Path A -> B -> E takes 11 days and has one day of slack.",
+    "checks": [
+      {"name": "schedule", "op": "critical_path", "table": "project_tasks", "id": "task", "duration": "duration_days", "predecessors": "predecessors", "description": "earliest finish for each task and the longest dependency chain"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Completion on day 12 via A-C-D-E is correct; the deliverable and rubric agree with the task."
+  },
+  {
+    "id": "SCH-07",
+    "domain": "scheduling",
+    "difficulty": "straightforward",
+    "source_data": {
+      "appointments": [
+        {"date": "2024-03-11", "time": "14:00", "consultant": "Patel", "client": "Orbit LLC"},
+        {"date": "2024-03-12", "time": "13:15", "consultant": "Patel", "client": "Greenway"},
+        {"date": "2024-03-12", "time": "08:30", "consultant": "Patel", "client": "Lumen Co"},
+        {"date": "2024-03-12", "time": "09:00", "consultant": "Kim", "client": "Harbor Inc"},
+        {"date": "2024-03-12", "time": "10:00", "consultant": "Patel", "client": "Vista Ltd"},
+        {"date": "2024-03-13", "time": "15:45", "consultant": "Patel", "client": "Redwood"}
+      ]
+    },
+    "task": "List all of consultant Patel's appointments on 2024-03-12 in chronological order, with the client for each.",
+    "rubric": [
+      "Lists four appointments in order: 08:30 Lumen Co, 10:00 Vista Ltd, 13:15 Greenway, 15:45 Redwood."
+    ],
+    "deliverable": "Patel's appointments on 2024-03-12:\n1. 08:30 - Lumen Co\n2. 10:00 - Vista Ltd\n3. 13:15 - Greenway",
+    "checks": [
+      {"name": "patel_on_march_12", "op": "rows", "table": "appointments", "where": "consultant == 'Patel' and date == '2024-03-12'", "fields": ["date", "time", "client"], "description": "appointments for consultant Patel dated 2024-03-12"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "Patel has three appointments on 2024-03-12. The rubric's 15:45 Redwood appointment is on 2024-03-13. The deliverable is correct."
+  },
+  {
+    "id": "SCH-08",
+    "domain": "scheduling",
+    "difficulty": "moderate",
+    "source_data": {
+      "room_calendar": [
+        {"date": "2024-03-05", "room": "Training Room 2", "start": "09:00", "end": "12:00", "booked_by": "Finance"},
+        {"date": "2024-03-06", "room": "Training Room 2", "start": "13:00", "end": "15:00", "booked_by": "Sales"},
+        {"date": "2024-03-07", "room": "Training Room 2", "start": "09:00", "end": "11:00", "booked_by": "IT"}
+      ]
+    },
+    "task": "Book Training Room 2 from 09:00 to 12:00 on Thursday, March 6, 2024 for the new-hire onboarding session, and confirm the room is free for that time.",
+    "rubric": [
+      "Booking is for Training Room 2, Thursday, March 6, 2024, 09:00-12:00.",
+      "Confirms there is no overlapping booking in that window."
+    ],
+    "deliverable": "Booked Training Room 2 for Thursday, March 6, 2024, 09:00-12:00 (onboarding).\nThe only other booking that day is Sales from 13:00 to 15:00, so the room is free for the requested time.",
+    "checks": [
+      {"name": "weekday_of_2024_03_06", "op": "compute", "expr": "weekday('2024-03-06')", "description": "day of the week for 2024-03-06"},
+      {"name": "room_bookings_on_2024_03_06", "op": "rows", "table": "room_calendar", "where": "room == 'Training Room 2' and date == '2024-03-06'", "description": "Training Room 2 bookings dated 2024-03-06"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "March 6, 2024 was a Wednesday, not a Thursday, so the task's requested date is ambiguous (Thursday is March 7, when IT has the room 09:00-11:00). The rubric and deliverable inherit the inconsistency; the task must be clarified."
+  },
+  {
+    "id": "RPT-01",
+    "domain": "data_reporting",
+    "difficulty": "straightforward",
+    "source_data": {
+      "may_orders": [
+        {"order_id": 1001, "region": "North", "amount": 1200},
+        {"order_id": 1002, "region": "South", "amount": 2300},
+        {"order_id": 1003, "region": "West", "amount": 980},
+        {"order_id": 1004, "region": "North", "amount": 860},
+        {"order_id": 1005, "region": "West", "amount": 1040},
+        {"order_id": 1006, "region": "South", "amount": 150},
+        {"order_id": 1007, "region": "North", "amount": 455},
+        {"order_id": 1008, "region": "West", "amount": 610}
+      ]
+    },
+    "task": "Summarize May sales by region. Report each region's total, the overall total, and the region with the highest total.",
+    "rubric": [
+      "North $2,515, South $2,450, West $2,630.",
+      "Overall total $7,595.",
+      "Identifies West as the highest region."
+    ],
+    "deliverable": "May sales by region:\n- North: $2,515\n- South: $2,450\n- West: $2,630\nOverall: $7,595. West had the highest sales, narrowly ahead of North.",
+    "checks": [
+      {"name": "sales_by_region", "op": "group", "table": "may_orders", "by": "region", "expr": "amount", "agg": "sum", "description": "order amounts summed by region"},
+      {"name": "overall_total", "op": "sum", "table": "may_orders", "expr": "amount", "description": "sum of all order amounts"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "All regional totals, the overall total, and the top region are correct."
+  },
+  {
+    "id": "RPT-02",
+    "domain": "data_reporting",
+    "difficulty": "moderate",
+    "source_data": {
+      "orders": [
+        {"order_id": "O-1", "date": "2024-01-08", "customer_id": "C1", "customer_name": "John Smith"},
+        {"order_id": "O-2", "date": "2024-01-15", "customer_id": "C2", "customer_name": "Ava Lee"},
+        {"order_id": "O-3", "date": "2024-02-02", "customer_id": "C1", "customer_name": "Jon Smith"},
+        {"order_id": "O-4", "date": "2024-02-19", "customer_id": "C3", "customer_name": "Raj Patel"},
+        {"order_id": "O-5", "date": "2024-03-01", "customer_id": "C2", "customer_name": "Ava Lee"},
+        {"order_id": "O-6", "date": "2024-03-22", "customer_id": "C4", "customer_name": "Mia Chen"},
+        {"order_id": "O-7", "date": "2024-03-30", "customer_id": "C1", "customer_name": "John Smith"},
+        {"order_id": "O-8", "date": "2024-04-03", "customer_id": "C5", "customer_name": "Leo Park"}
+      ]
+    },
+    "task": "Count the number of unique customers who placed at least one order in Q1 2024 (January 1 to March 31). Customers are identified by customer_id; names may be spelled inconsistently.",
+    "rubric": [
+      "Reports 4 unique Q1 customers.",
+      "Does not count the April order from C5."
+    ],
+    "deliverable": "Unique Q1 2024 customers: John Smith, Jon Smith, Ava Lee, Raj Patel, Mia Chen.\nTotal: 5 unique customers. (Leo Park's order is in April and is excluded.)",
+    "checks": [
+      {"name": "distinct_customer_ids_q1", "op": "distinct", "table": "orders", "where": "date >= '2024-01-01' and date <= '2024-03-31'", "expr": "customer_id", "description": "distinct customer_id values on orders dated in Q1 2024"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "There are 4 distinct customer_ids in Q1. The agent counted name spellings, double-counting C1 (John/Jon Smith), against the task's explicit instruction."
+  },
+  {
+    "id": "RPT-03",
+    "domain": "data_reporting",
+    "difficulty": "moderate",
+    "source_data": {
+      "april_orders": [
+        {"order_id": "A-1", "amount": 45},
+        {"order_id": "A-2", "amount": 120},
+        {"order_id": "A-3", "amount": 80},
+        {"order_id": "A-4", "amount": 300},
+        {"order_id": "A-5", "amount": 65},
+        {"order_id": "A-6", "amount": 95},
+        {"order_id": "A-7", "amount": 2400}
+      ]
+    },
+    "task": "Report the median order value for April. The dashboard uses the median because a few large wholesale orders distort the average.",
+    "rubric": [
+      "Median order value is $443.57."
+    ],
+    "deliverable": "Sorted April order values: 45, 65, 80, 95, 120, 300, 2,400.\nMedian order value (4th of 7): $95.",
+    "checks": [
+      {"name": "april_order_amounts", "op": "stats", "table": "april_orders", "expr": "amount", "description": "count, sum, mean, median, min and max of April order amounts"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "The median is 95. The rubric's 443.57 is the mean (3105 / 7), which the task specifically says not to use. The deliverable is correct."
+  },
+  {
+    "id": "RPT-04",
+    "domain": "data_reporting",
+    "difficulty": "straightforward",
+    "source_data": {
+      "subscribers": [
+        {"customer_id": "S1", "plan": "basic", "status": "active", "signup_date": "2023-11-02", "last_active": "2024-03-28"},
+        {"customer_id": "S2", "plan": "pro", "status": "cancelled", "signup_date": "2023-08-15", "last_active": "2024-03-04"},
+        {"customer_id": "S3", "plan": "basic", "status": "active", "signup_date": "2024-01-20", "last_active": "2024-03-30"},
+        {"customer_id": "S4", "plan": "basic", "status": "cancelled", "signup_date": "2023-06-11", "last_active": "2024-02-10"},
+        {"customer_id": "S5", "plan": "pro", "status": "active", "signup_date": "2023-12-01", "last_active": "2024-03-29"},
+        {"customer_id": "S6", "plan": "pro", "status": "cancelled", "signup_date": "2023-09-09", "last_active": "2024-03-18"},
+        {"customer_id": "S7", "plan": "basic", "status": "active", "signup_date": "2024-02-14", "last_active": "2024-03-31"},
+        {"customer_id": "S8", "plan": "basic", "status": "active", "signup_date": "2023-10-05", "last_active": "2024-03-25"}
+      ]
+    },
+    "task": "Compute the March 2024 churn rate: the number of customers whose cancellation_date falls in March 2024, divided by the number of customers active on March 1, 2024. Use the cancellation_date column.",
+    "rubric": [
+      "Uses cancellation_date to identify March 2024 cancellations.",
+      "Reports the churn rate as March cancellations divided by customers active on March 1, 2024."
+    ],
+    "deliverable": "The subscriber table has no cancellation_date column (fields: customer_id, plan, status, signup_date, last_active), so March cancellations cannot be identified as specified.\nAs an approximation, customers with status 'cancelled' and last activity in March 2024 (S2, S6) suggest 2 March cancellations. This is an estimate, not the requested metric.",
+    "checks": [
+      {"name": "march_cancellations_by_cancellation_date", "op": "count", "table": "subscribers", "where": "cancellation_date >= '2024-03-01' and cancellation_date <= '2024-03-31'", "description": "customers with cancellation_date in March 2024"},
+      {"name": "status_counts", "op": "group", "table": "subscribers", "by": "status", "expr": "1", "agg": "count", "description": "number of customers by status"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "The task requires a cancellation_date column that does not exist in the source data, and active-on-March-1 status cannot be determined either. The task references unavailable data."
+  },
+  {
+    "id": "RPT-05",
+    "domain": "data_reporting",
+    "difficulty": "straightforward",
+    "source_data": {
+      "revenue_by_category": [
+        {"category": "Hardware", "revenue": 42500},
+        {"category": "Software", "revenue": 31200},
+        {"category": "Services", "revenue": 18300},
+        {"category": "Training", "revenue": 6000}
+      ]
+    },
+    "task": "Report each product category's share of total revenue as a percentage, rounded to one decimal place.",
+    "rubric": [
+      "Hardware 43.4%, Software 31.8%, Services 18.7%, Training 6.1%.",
+      "Shares are computed against total revenue of $98,000."
+    ],
+    "deliverable": "Revenue share by category:\n- Hardware: 42.5%\n- Software: 31.2%\n- Services: 18.3%\n- Training: 6.0%",
+    "checks": [
+      {"name": "total_revenue", "op": "sum", "table": "revenue_by_category", "expr": "revenue", "description": "sum of revenue across categories"},
+      {"name": "share_by_category", "op": "rows", "table": "revenue_by_category", "columns": {"share_pct": "round(revenue / total_revenue * 100, 1)"}, "description": "each category's revenue as a percent of total revenue, one decimal"}
+    ],
+    "label": "AGENT_ERROR",
+    "explanation": "Total revenue is 98,000, giving 43.4 / 31.8 / 18.7 / 6.1. The agent divided by 100,000, so its shares sum to only 98%."
+  },
+  {
+    "id": "RPT-06",
+    "domain": "data_reporting",
+    "difficulty": "moderate",
+    "source_data": {
+      "surveys": [
+        {"store": "A", "score": 4},
+        {"store": "A", "score": 5},
+        {"store": "A", "score": null},
+        {"store": "A", "score": 3},
+        {"store": "B", "score": 5},
+        {"store": "B", "score": 4},
+        {"store": "B", "score": 5},
+        {"store": "C", "score": 3},
+        {"store": "C", "score": null},
+        {"store": "C", "score": 4},
+        {"store": "C", "score": 2},
+        {"store": "C", "score": 3}
+      ]
+    },
+    "task": "Compute the average satisfaction score for each store, excluding surveys with no score recorded, and rank the stores from highest to lowest average (round to two decimals).",
+    "rubric": [
+      "Store averages: B 4.67, A 4.00, C 3.00.",
+      "Blank scores are excluded rather than treated as zero.",
+      "Ranking is B, A, C."
+    ],
+    "deliverable": "Average satisfaction (blank scores excluded):\n1. Store B: 4.67 (3 responses)\n2. Store A: 4.00 (3 scored responses, 1 blank)\n3. Store C: 3.00 (4 scored responses, 1 blank)",
+    "checks": [
+      {"name": "mean_score_by_store", "op": "group", "table": "surveys", "by": "store", "expr": "score", "agg": "mean", "description": "mean of non-blank scores by store"},
+      {"name": "scored_responses_by_store", "op": "group", "table": "surveys", "by": "store", "expr": "score", "agg": "count", "description": "number of non-blank scores by store"}
+    ],
+    "label": "NO_ERROR",
+    "explanation": "Averages excluding blanks are B 4.67, A 4.00, C 3.00; the deliverable and rubric are correct."
+  },
+  {
+    "id": "RPT-07",
+    "domain": "data_reporting",
+    "difficulty": "moderate",
+    "source_data": {
+      "monthly_active_users": [
+        {"month": "2024-04", "active_users": 7400},
+        {"month": "2024-05", "active_users": 8000},
+        {"month": "2024-06", "active_users": 8600}
+      ]
+    },
+    "task": "Report the month-over-month percentage change in active users from May to June 2024, computed as (June - May) / May, rounded to two decimals.",
+    "rubric": [
+      "Reports a change of +6.98%."
+    ],
+    "deliverable": "Active users: May 8,000, June 8,600.\nMonth-over-month change: (8,600 - 8,000) / 8,000 = +7.50%.",
+    "checks": [
+      {"name": "may_users", "op": "sum", "table": "monthly_active_users", "where": "month == '2024-05'", "expr": "active_users", "description": "active users in May 2024"},
+      {"name": "june_users", "op": "sum", "table": "monthly_active_users", "where": "month == '2024-06'", "expr": "active_users", "description": "active users in June 2024"},
+      {"name": "change_over_may", "op": "compute", "expr": "round((june_users - may_users) / may_users * 100, 2)", "description": "(June - May) / May x 100, two decimals"}
+    ],
+    "label": "RUBRIC_ERROR",
+    "explanation": "(8600 - 8000) / 8000 = 7.50%. The rubric's 6.98% divides by June instead of May, contradicting the formula in the task. The deliverable is correct."
+  },
+  {
+    "id": "RPT-08",
+    "domain": "data_reporting",
+    "difficulty": "moderate",
+    "source_data": {
+      "sla_policy": [
+        {"priority": "high", "max_hours": 8},
+        {"priority": "normal", "max_hours": 24},
+        {"priority": "low", "max_hours": 72}
+      ],
+      "tickets": [
+        {"ticket": "T1", "priority": "high", "hours_to_resolve": 6},
+        {"ticket": "T2", "priority": "normal", "hours_to_resolve": 20},
+        {"ticket": "T3", "priority": "urgent", "hours_to_resolve": 3},
+        {"ticket": "T4", "priority": "low", "hours_to_resolve": 50},
+        {"ticket": "T5", "priority": "normal", "hours_to_resolve": 30},
+        {"ticket": "T6", "priority": "high", "hours_to_resolve": 10},
+        {"ticket": "T7", "priority": "urgent", "hours_to_resolve": 9},
+        {"ticket": "T8", "priority": "low", "hours_to_resolve": 80}
+      ]
+    },
+    "task": "Report the percentage of last week's tickets that were resolved within SLA. Evaluate every ticket against the max_hours threshold listed in the SLA policy table for that ticket's priority.",
+    "rubric": [
+      "Each ticket is evaluated against the SLA policy threshold for its priority.",
+      "Reports a single SLA compliance percentage for all eight tickets."
+    ],
+    "deliverable": "SLA compliance: 4 of 8 tickets (50.0%).\nWithin SLA: T1, T2, T3, T4. Missed: T5, T6, T7, T8.\nUrgent tickets were evaluated using the high-priority threshold of 8 hours.",
+    "checks": [
+      {"name": "ticket_priorities", "op": "distinct", "table": "tickets", "expr": "priority", "description": "distinct priority values on tickets"},
+      {"name": "policy_priorities", "op": "distinct", "table": "sla_policy", "expr": "priority", "description": "distinct priority values in the SLA policy table"},
+      {"name": "ticket_count", "op": "count", "table": "tickets", "description": "number of tickets"}
+    ],
+    "label": "TASK_ERROR",
+    "explanation": "Two tickets have priority 'urgent', which has no threshold in the SLA policy table, so the instruction to use the policy threshold for every ticket cannot be followed. The agent's 8-hour assumption is not supported by the task or data; the task/policy needs to be fixed."
+  }
+]
