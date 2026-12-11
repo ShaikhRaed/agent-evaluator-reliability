@@ -2,7 +2,7 @@
 
 Raed Shaikh ([shaikhraed](https://github.com/shaikhraed)), Mathematics and Computer Science, UC San Diego
 
-This is a small, preliminary experiment on synthetic data. It was inspired by the execution-guided consistency verification idea in [*WorkGenesis: Building the Worlds That Teach Agents to Work*](https://arxiv.org/abs/2609.39325) (arXiv:2609.39325). It is not a reproduction of that paper and does not use its data, code, or setup.
+This is a quick exploratory experiment on synthetic data, not a finished research result. A professor recommended [*WorkGenesis: Building the Worlds That Teach Agents to Work*](https://arxiv.org/abs/2609.39325) (arXiv:2609.39325) to me, and I wanted to try a small version of one of its ideas: execution-guided consistency verification. In this project, that means checking tasks, rubrics, and outputs against values computed by running code on the data. This project is not a reproduction of the paper and does not use its data, code, or setup.
 
 ## Motivation
 
@@ -29,7 +29,12 @@ Three methods are compared. All use the same local model, base instructions, and
 2. **majority**: three independent judgments with the same input as single. A label needs at least 2 of 3 votes; otherwise the method abstains.
 3. **verifier**: one judgment with an extra "Computed evidence" section produced by `verifier.py`.
 
-The verifier never sees the rubric, the deliverable, or the label, and it never gives a verdict. Its output has two parts. The first is an automatic profile of every column in the source data, produced the same way for every case: min and max for numbers, the date range for dates, distinct values for short text columns, and counts of missing values. The second part is the result of a few checks that were written by hand for each case from its task text, such as sums, filters, schedule overlaps, free time slots, FIFO cost, and time zone conversion. To see the evidence for a case, run `python verifier.py --case AP-03`.
+The verifier is a small Python script that computes facts from the source data only. It never sees the rubric, the deliverable, or the label, and it never gives a verdict. It adds two things to the prompt:
+
+- An automatic profile of every column, produced the same way for every case: min and max for numbers, date ranges, the distinct values of short text columns, and counts of missing values.
+- The results of a few case-specific checks that Claude wrote from each task's text, such as sums, filters, schedule overlaps, free time slots, FIFO cost, and time zone conversion.
+
+For example, in AP-03 the verifier computes a $1,060.00 subtotal, a $21.20 discount, and a $1,073.80 amount due. The model can then see that the deliverable matches these numbers and that the rubric's $1,073.10 does not. Run `python verifier.py --case AP-03` to see the full evidence.
 
 ## Dataset
 
@@ -75,7 +80,7 @@ python analyze.py --predictions results/rerun/predictions.jsonl --out-dir result
 
 `evaluate.py` still appends one line of run metadata to `results/qwen3_4b-instruct/run_info.jsonl`. Run `git checkout results/qwen3_4b-instruct/run_info.jsonl` to undo it.
 
-Settings come from environment variables or a `.env` file (see `.env.example`). The defaults are the ones used for the results below: `qwen3:4b-instruct`, temperature 0.7, a 400-token output limit, and thinking turned off. Each call uses a fixed seed derived from the case, the method, and the call number. Results for each model are written to `results/<model>/`. An interrupted run resumes where it stopped. Keep the computer awake during a full run.
+Settings come from environment variables or a `.env` file (see `.env.example`). The defaults were used for the results below: `qwen3:4b-instruct`, temperature 0.7, a 400-token output limit, and thinking turned off. Each call uses a fixed seed derived from the case, the method, and the call number. Results for each model are written to `results/<model>/`. An interrupted run resumes where it stopped. Keep the computer awake during a full run.
 
 Metrics are defined in `analyze.py`. Two of them are specific to this experiment. The *false repair rate* is the share of cases with a valid task and rubric that were labeled TASK_ERROR or RUBRIC_ERROR. The *missed repair rate* is the share of task or rubric defects that were labeled AGENT_ERROR or NO_ERROR. Abstentions, invalid predictions, and execution errors all count as incorrect. An *invalid prediction* means the model replied, but no label could be parsed from the reply. An *execution error* means a call still failed after 3 retries, for example because of a timeout or connection error.
 
@@ -109,19 +114,27 @@ What I take from this run:
 Looking at the wrong predictions:
 - **Label contradicts the explanation.** Several explanations agree that the deliverable is correct, or that the rubric is wrong, and still end in `AGENT_ERROR`. Examples: AP-07, SCH-06, AP-08, and SCH-03 with the verifier.
 - **Root-cause rule not applied.** In AP-05 and RPT-04, the model notices that the task conflicts with the data but blames the agent anyway.
-- **Invalid predictions (not execution errors).** Three calls hit the 400-token limit while the model went back and forth between labels. That produced two `INVALID` predictions (AP-03 single, STK-06 verifier) and one invalid vote in SCH-02 majority. These count as incorrect and were not re-run. Every model call completed; no call failed with an execution error.
+- **Invalid predictions (not execution errors).** Three calls hit the 400-token limit while the model went back and forth between labels. That produced two `INVALID` predictions (AP-03 single, STK-06 verifier) and one invalid vote in SCH-02 majority. These count as incorrect and were not re-run.
 
 Record keeping: SHA-256 hashes of the dataset and code are in `results/qwen3_4b-instruct/frozen_sha256.txt`. They were recorded at 09:12:04 UTC, one second after the final run started (09:12:03) and before its first prediction was written (09:12:10). The hashed files were last modified at or before 09:07 UTC, and the hashes still matched after the run. The run took about 12 hours of wall-clock time because the laptop kept going to sleep. The model time summed to about 20 minutes.
 
 ## Limitations
 
-- **Small synthetic dataset.** There are 40 hand-made cases, 10 per label, so each per-category number moves in steps of 10 points, and the main comparison rests on 8 discordant cases.
-- **Same-author bias.** One process wrote the cases, the labels, and the verifier checks. Claude generated all three, as described in the acknowledgment. An audit before the run found that some hand-written checks were chosen with knowledge of where the defect was (for example, grouping by currency in AP-05 and computing a weekday in SCH-08), and that empty or failed check results only occurred in TASK_ERROR cases. The automatic column profile was added and one check that reproduced an agent's mistake was removed, but the other hand-written checks remain. A fairer setup would generate checks without access to the labels.
+- **Small synthetic dataset.** There are 40 generated cases, 10 per label, so each per-category number moves in steps of 10 points, and the main comparison rests on 8 discordant cases.
+- **Same-author bias.** One process wrote the cases, the labels, and the verifier checks. Claude generated all three, as described in the acknowledgment. An audit before the run found that some case-specific checks were chosen with knowledge of where the defect was (for example, grouping by currency in AP-05 and computing a weekday in SCH-08), and that empty or failed check results only occurred in TASK_ERROR cases. The automatic column profile was added and one check that reproduced an agent's mistake was removed, but the other case-specific checks remain. A fairer setup would generate checks without access to the labels.
 - **Evidence close to the answer.** When the task is valid, the checks compute the correct result. So this experiment measures whether the model uses evidence it is given, not whether useful evidence can be produced automatically.
 - **No independent annotation.** No second annotator checked the labels. Three cases that looked ambiguous (STK-07, RPT-04, RPT-08) were reviewed before the run, and STK-07 was reworded. RPT-08 is still debatable.
-- **One small model, one run.** All results come from a single 4B-parameter, 4-bit model, one prompt, and one seeded run. They may not hold for other models, prompts, or repeated runs.
-- **Not real agent output.** The deliverables are short hand-written texts.
+- **One small model, one run.** All results come from a single 4B-parameter, 4-bit model, one set of instructions, and one seeded run. They may not hold for other models, prompts, or repeated runs.
+- **Not real agent output.** The deliverables are short texts generated as part of the dataset, not outputs from actual agents.
 
-## Acknowledgment
+## Authorship and AI assistance
 
-Claude (Anthropic), used through Claude Code, generated the 40 synthetic test cases and the 4 development cases, including their labels and explanations. It also implemented the verifier, the evaluation and analysis scripts, and the tests, and drafted this README. I set the research question, the hypothesis, the three methods and the metrics to compare, and the project constraints, including running only local models. I reviewed three cases that Claude flagged as possibly ambiguous, asked for the leakage audit, approved the resulting changes before the final run, and ran the final 40-case evaluation in my own terminal. I did not independently write or manually validate the other cases, their labels, or the code.
+My part: I set the research question and chose the experimental approach, which was to compare a single judgment, majority voting, and evidence from deterministic checks. I set the project's constraints, reviewed the preliminary findings, and asked for methodological changes before the final run, including the leakage audit, rewording an ambiguous case, and the automatic data profile. I ran the live demo and the final 40-case evaluation myself.
+
+Claude's part: Claude (Anthropic), used through Claude Code, generated the synthetic cases with their labels and explanations. It also implemented the deterministic verification algorithm, wrote the evaluation and analysis pipeline and the tests, and prepared this documentation.
+
+I did not write the verification algorithm myself, and I did not manually validate the entire dataset. I reviewed three cases in detail (STK-07, RPT-04, RPT-08).
+
+## License
+
+MIT. See `LICENSE`.
